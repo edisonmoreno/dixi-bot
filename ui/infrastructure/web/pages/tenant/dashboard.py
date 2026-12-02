@@ -1,4 +1,8 @@
-import streamlit as st
+from nicegui import ui
 
-st.title("Dashboard")
-st.write("Conversaciones, mensajes, handoffs, tokens, tiempos de respuesta, consumo y plan (solo OWNER)")
+
+def render(request) -> None:
+    ui.label(
+        "Conversaciones, mensajes, handoffs, tokens, tiempos de respuesta, "
+        "consumo y plan (solo OWNER)"
+    )

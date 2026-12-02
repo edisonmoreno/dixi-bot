@@ -25,10 +25,12 @@ Descarga: https://www.anaconda.com/download/success?reg=skipped-miniconda
 
 
 ## Front
-- `pip install streamlit`
-    - run: `streamlit run ui/app.py`
+- `pip install -r requirements.txt`
+- Iniciar la interfaz NiceGUI desde la raíz del proyecto:
+    - Windows: `python ui/app.py`
     - https://app.dixibot.local:8501 o https://admin.dixibot.local:8501
-- `pip install streamlit[auth]` > Autenticación
+- Configura Cognito en el `.env` local con las variables `COGNITO_WEBAPP_*` y `COGNITO_WEBADMIN_*`. En despliegues, define estas variables en el entorno o en el gestor de secretos.
+- Para que las sesiones sigan siendo válidas tras reiniciar el servidor, define la variable de entorno `NICEGUI_STORAGE_SECRET` con una clave aleatoria persistente.
 
 # Herramientas
 

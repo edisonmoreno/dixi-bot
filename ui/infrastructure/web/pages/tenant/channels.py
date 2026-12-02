@@ -1,4 +1,5 @@
-import streamlit as st
+from nicegui import ui
 
-st.title("Canales")
-st.write("WhatsApp, Telegram y Web (channels.config)")
+
+def render(request) -> None:
+    ui.label("WhatsApp, Telegram y Web (channels.config)")

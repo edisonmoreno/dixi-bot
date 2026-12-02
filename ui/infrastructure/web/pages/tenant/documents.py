@@ -1,4 +1,5 @@
-import streamlit as st
+from nicegui import ui
 
-st.title("Documentos")
-st.write("Documentos (subir, URL, reindexar, activar o desactivar)")
+
+def render(request) -> None:
+    ui.label("Documentos (subir, URL, reindexar, activar o desactivar)")

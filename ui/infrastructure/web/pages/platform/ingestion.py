@@ -1,4 +1,5 @@
-import streamlit as st
+from nicegui import ui
 
-st.title("Ingesta")
-st.write("Documentos en FAILED de todos los tenants, con error_detail")
+
+def render(request) -> None:
+    ui.label("Documentos en FAILED de todos los tenants, con error_detail")

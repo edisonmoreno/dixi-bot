@@ -1,6 +1,6 @@
 from dataclasses import asdict
 import httpx
-from domain.model.agent_model import Agent, AgentSettings
+from domain.model.agent_model import Agent
 from infrastructure.api.api_config_model import ApiConfig
 
 
@@ -22,26 +22,17 @@ class AgentApiRepository:
                 "La respuesta del API no contiene un objeto 'data' válido.")
 
         data = payload["data"]
-        settings = data.get("settings") or {}
-
-        if not isinstance(settings, dict):
-            raise ValueError(
-                "La configuración del agente no tiene un formato válido.")
+        defaults = Agent()
 
         return Agent(
-            name=data.get("name", ""),
-            description=data.get("description", ""),
-            instructions=data.get("instructions", ""),
-            tone=data.get("tone", ""),
-            language=data.get("language", ""),
-            settings=AgentSettings(
-                provider=settings.get("provider", ""),
-                model=settings.get("model", ""),
-                temperature=float(settings.get("temperature", 0.05)),
-                timeout=int(settings.get("timeout", 30)),
-                max_tokens=int(settings.get("max_tokens", 1000)),
-                max_retries=int(settings.get("max_retries", 5)),
-            ),
+            id=data.get("id", defaults.id),
+            name=data.get("name", defaults.name),
+            description=data.get("description", defaults.description),
+            instructions=data.get("instructions", defaults.instructions),
+            tone=data.get("tone", defaults.tone),
+            language=data.get("language", defaults.language),
+            temperature=float(data.get("temperature", defaults.temperature)),
+            max_tokens=int(data.get("max_tokens", defaults.max_tokens)),
         )
 
     def save(self, agent: Agent) -> None:

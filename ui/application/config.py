@@ -18,9 +18,22 @@ class Settings(BaseSettings):
     url_api_key: SecretStr
     url_timeout_seconds: int
 
+    # Cognito pools
+    cognito_webapp_domain: str
+    cognito_webapp_client_id: str
+    cognito_webapp_client_secret: SecretStr
+    cognito_webapp_redirect_uri: str
+    cognito_webapp_scope: str
+
+    cognito_webadmin_domain: str
+    cognito_webadmin_client_id: str
+    cognito_webadmin_client_secret: SecretStr
+    cognito_webadmin_redirect_uri: str
+    cognito_webadmin_scope: str
+
     # Le indicamos a Pydantic que extraiga los valores desde el archivo .env
     model_config = SettingsConfigDict(
-        env_file='.env',
+        env_file=BASE_DIR / ".env",
         env_file_encoding='utf-8',
         extra="ignore"  # ToDo: Evaluar si dejar o quitar para que sea estricto
     )

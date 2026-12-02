@@ -1,4 +1,5 @@
-import streamlit as st
+from nicegui import ui
 
-st.title("Conversaciones")
-st.write("Bandeja con filtros por estado, canal y agente asignado")
+
+def render(request) -> None:
+    ui.label("Bandeja con filtros por estado, canal y agente asignado")

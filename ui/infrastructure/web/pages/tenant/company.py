@@ -2,239 +2,210 @@ import json
 from datetime import date, time
 from zoneinfo import available_timezones
 
-import streamlit as st
+from nicegui import app, ui
 
+from infrastructure.web.config.catalogs import WEEKDAYS
+from infrastructure.web.config.constants import STORAGE_TENANT_ID
 
 TIMEZONES = sorted(available_timezones())
-WEEKDAYS = [
-    ("1", "Lunes"),
-    ("2", "Martes"),
-    ("3", "Miércoles"),
-    ("4", "Jueves"),
-    ("5", "Viernes"),
-    ("6", "Sábado"),
-    ("7", "Domingo"),
-]
 
 
-st.title("Empresa")
+def render(request) -> None:
+    current_time_zone = "America/Bogota"
+    tenant_id = app.storage.user.get(STORAGE_TENANT_ID, "")
+    ui.input(
+        "Nombre de la empresa",
+        value=tenant_id,
+        placeholder="Ingresa el nombre de la empresa",
+        validation={"Este campo es obligatorio.": lambda value: bool(value.strip())},
+    ).props("maxlength=200").classes("w-full")
+    with ui.grid(columns=4).classes("w-full items-end gap-3"):
+        ui.input("Estado", value="Activo").props("disable").classes("col-span-1")
+        ui.input("Plan", value="Gratis").props("disable").classes("col-span-1")
+        timezone = ui.select(
+            options=TIMEZONES,
+            value=current_time_zone if current_time_zone in TIMEZONES else None,
+            label="Zona horaria",
+        ).classes("col-span-2")
 
-current_time_zone = "America/Bogota"
-st.text_input(
-    "Nombre de la empresa",
-    placeholder="Ingresa el nombre de la empresa",
-    max_chars=200,
-    required=True,
-    key="company_name",
-)
+    weekly_controls = {}
+    with ui.expansion("Configuración del horario semanal").classes("w-full"):
+        ui.label("Activa cada día y define su horario.").classes("text-caption")
+        with ui.grid(columns=9).classes("w-full items-center gap-x-2"):
+            ui.label("Día").classes("col-span-3 text-weight-bold")
+            for label in ("Abierto", "Apertura", "Cierre"):
+                ui.label(label).classes("col-span-2 text-weight-bold")
+        for day_code, day_label in WEEKDAYS:
+            with ui.grid(columns=9).classes("w-full items-center gap-x-2"):
+                ui.label(day_label).classes("col-span-3")
+                is_open = ui.checkbox(
+                    "Abierto",
+                    value=day_code not in ("6", "7"),
+                ).classes("col-span-2")
+                opens_at = ui.time_input(value="09:00").classes("col-span-2")
+                closes_at = ui.time_input(value="17:00").classes("col-span-2")
+                opens_at.bind_enabled_from(is_open, "value")
+                closes_at.bind_enabled_from(is_open, "value")
+                weekly_controls[day_code] = (is_open, opens_at, closes_at)
 
-details_columns = st.columns([1, 1, 2], vertical_alignment="bottom")
-details_columns[0].text_input(
-    "Estado",
-    value="Activo",
-    disabled=True,
-)
-details_columns[1].text_input(
-    "Plan",
-    value="Gratis",
-    disabled=True,
-)
-timezone = details_columns[2].selectbox(
-    "Zona horaria",
-    TIMEZONES,
-    index=(
-        TIMEZONES.index(current_time_zone)
-        if current_time_zone in TIMEZONES
-        else None
-    ),
-    placeholder="Seleccione una zona horaria",
-    filter_mode=None,
-)
+    weekly_summary = ui.label().classes("text-info")
+    validation_message = ui.label().classes("text-warning")
 
-with st.expander("Configuración del horario semanal"):
-    st.caption("Activa cada día y define su horario.")
-    header_columns = st.columns([1.5, 1, 1, 1])
-    header_columns[0].caption("Día")
-    header_columns[1].caption("Abierto")
-    header_columns[2].caption("Apertura")
-    header_columns[3].caption("Cierre")
+    def get_weekly_schedule() -> tuple[dict, list[str], list[str]]:
+        schedule = {}
+        summary = []
+        invalid_days = []
+        for day_code, day_label in WEEKDAYS:
+            is_open, opens_at, closes_at = weekly_controls[day_code]
+            if not is_open.value:
+                schedule[day_code] = []
+                continue
+            try:
+                opening_time = time.fromisoformat(opens_at.value)
+                closing_time = time.fromisoformat(closes_at.value)
+            except ValueError:
+                invalid_days.append(day_label)
+                schedule[day_code] = None
+            else:
+                if opening_time >= closing_time:
+                    invalid_days.append(day_label)
+                    schedule[day_code] = None
+                    continue
+                schedule[day_code] = [{
+                    "start": opening_time.strftime("%H:%M"),
+                    "end": closing_time.strftime("%H:%M"),
+                }]
+                summary.append(
+                    f"{day_label}: {opening_time.strftime('%H:%M')}–"
+                    f"{closing_time.strftime('%H:%M')}"
+                )
+        return schedule, invalid_days, summary
 
-    weekly_schedule = {}
-    for day_code, day_label in WEEKDAYS:
-        day_columns = st.columns(
-            [1.5, 1, 1, 1],
-            vertical_alignment="center",
-        )
-        day_columns[0].text(day_label)
-        is_open = day_columns[1].checkbox(
-            "Abierto",
-            value=day_code not in ("6", "7"),
-            key=f"company_open_{day_code}",
-            label_visibility="collapsed",
-        )
-        opens_at = day_columns[2].time_input(
-            "Apertura",
-            value=time(9, 0),
-            step=900,
-            format="24h",
-            key=f"company_start_{day_code}",
-            disabled=not is_open,
-            label_visibility="collapsed",
-        )
-        closes_at = day_columns[3].time_input(
-            "Cierre",
-            value=time(17, 0),
-            step=900,
-            format="24h",
-            key=f"company_end_{day_code}",
-            disabled=not is_open,
-            label_visibility="collapsed",
-        )
-
-        if is_open and opens_at >= closes_at:
-            st.error(f"{day_label}: la hora de cierre debe ser posterior.")
-            weekly_schedule[day_code] = None
-        elif is_open:
-            weekly_schedule[day_code] = [{
-                "start": opens_at.strftime("%H:%M"),
-                "end": closes_at.strftime("%H:%M"),
-            }]
+    def update_weekly_summary() -> None:
+        _, invalid_days, summary = get_weekly_schedule()
+        if invalid_days:
+            weekly_summary.set_text(
+                "Corrige los horarios de: " + ", ".join(invalid_days) + "."
+            )
+        elif summary:
+            weekly_summary.set_text("Resumen semanal · " + " · ".join(summary))
         else:
-            weekly_schedule[day_code] = []
+            weekly_summary.set_text("No hay horarios laborales configurados.")
 
-weekly_summary = []
-invalid_weekdays = []
-for day_code, day_label in WEEKDAYS:
-    intervals = weekly_schedule[day_code]
-    if intervals is None:
-        invalid_weekdays.append(day_label)
-    elif intervals:
-        description = ", ".join(
-            f'{interval["start"]}–{interval["end"]}'
-            for interval in intervals
+    for day_controls in weekly_controls.values():
+        for control in day_controls:
+            control.on_value_change(lambda _: update_weekly_summary())
+    update_weekly_summary()
+
+    exceptions = {}
+    with ui.expansion("Excepciones y festivos").classes("w-full"):
+        ui.label("Una excepción sustituye el horario de esa fecha.").classes(
+            "text-caption"
         )
-        weekly_summary.append(f"{day_label}: {description}")
+        with ui.grid(columns=17).classes("w-full items-end gap-x-3"):
+            exception_date = ui.date_input(
+                "Fecha",
+                value=date.today().isoformat(),
+            ).classes("col-span-4")
+            exception_open = ui.checkbox("Abierto").classes("col-span-2")
+            exception_start = ui.time_input(value="09:00").classes("col-span-4")
+            exception_end = ui.time_input(value="17:00").classes("col-span-4")
+            exception_start.bind_enabled_from(exception_open, "value")
+            exception_end.bind_enabled_from(exception_open, "value")
+            ui.button("Agregar", icon="add", on_click=lambda: add_exception()).classes(
+                "col-span-3"
+            )
 
-if invalid_weekdays:
-    st.warning(
-        "Corrige los horarios de: " + ", ".join(invalid_weekdays) + "."
-    )
-elif weekly_summary:
-    st.info("Resumen semanal · " + " · ".join(weekly_summary))
-else:
-    st.info("No hay horarios laborales configurados.")
+        exceptions_view = ui.column().classes("w-full")
 
-with st.expander("Excepciones y festivos"):
-    st.caption(
-        "Una excepción sustituye el horario de esa fecha."
-    )
-    exception_columns = st.columns(
-        [2, 1, 2, 2, 1.5],
-        vertical_alignment="bottom",
-    )
-    exception_date = exception_columns[0].date_input(
-        "Fecha",
-        value=date.today(),
-        key="company_exception_date",
-    )
-    exception_open = exception_columns[1].checkbox(
-        "Abierto",
-        key="company_exception_open",
-    )
-    exception_start = exception_columns[2].time_input(
-        "Apertura",
-        value=time(9, 0),
-        step=900,
-        format="24h",
-        key="company_exception_start",
-        disabled=not exception_open,
-    )
-    exception_end = exception_columns[3].time_input(
-        "Cierre",
-        value=time(17, 0),
-        step=900,
-        format="24h",
-        key="company_exception_end",
-        disabled=not exception_open,
-    )
-    add_exception = exception_columns[4].button(
-        "Agregar",
-        icon=":material/add:",
-        key="company_add_exception",
-        help="Agregar excepción",
-        width="stretch",
-    )
+        def refresh_exceptions() -> None:
+            exceptions_view.clear()
+            with exceptions_view:
+                for date_key, intervals in sorted(exceptions.items()):
+                    with ui.grid(columns=11).classes("w-full items-center gap-2"):
+                        ui.label(date_key).classes("col-span-3")
+                        ui.label(
+                            "Cerrado"
+                            if not intervals
+                            else f'{intervals[0]["start"]}–{intervals[0]["end"]}'
+                        ).classes("col-span-7")
+                        ui.button(
+                            "Quitar",
+                            icon="delete",
+                            on_click=lambda date_key=date_key: remove_exception(date_key),
+                        ).props("flat").classes("col-span-1")
 
-    st.session_state.setdefault("company_schedule_exceptions", {})
-    if add_exception:
-        if exception_open and exception_start >= exception_end:
-            st.error("La hora de cierre debe ser posterior a la de apertura.")
-        else:
+        def remove_exception(date_key: str) -> None:
+            exceptions.pop(date_key, None)
+            refresh_exceptions()
+
+        def add_exception() -> None:
+            try:
+                date.fromisoformat(exception_date.value)
+            except ValueError:
+                ui.notify("Selecciona una fecha válida.", type="negative")
+                return
+            if exception_open.value:
+                try:
+                    opening_time = time.fromisoformat(exception_start.value)
+                    closing_time = time.fromisoformat(exception_end.value)
+                except ValueError:
+                    ui.notify("Ingresa horas válidas en formato HH:MM.", type="negative")
+                    return
+                if opening_time >= closing_time:
+                    ui.notify(
+                        "La hora de cierre debe ser posterior a la de apertura.",
+                        type="negative",
+                    )
+                    return
             intervals = (
                 [{
-                    "start": exception_start.strftime("%H:%M"),
-                    "end": exception_end.strftime("%H:%M"),
+                    "start": opening_time.strftime("%H:%M"),
+                    "end": closing_time.strftime("%H:%M"),
                 }]
-                if exception_open
+                if exception_open.value
                 else []
             )
-            st.session_state["company_schedule_exceptions"][
-                exception_date.isoformat()
-            ] = intervals
-            st.rerun()
+            exceptions[exception_date.value] = intervals
+            refresh_exceptions()
 
-    for exception_date_key, intervals in sorted(
-        st.session_state["company_schedule_exceptions"].items()
-    ):
-        exception_row = st.columns(
-            [2, 4, 1],
-            vertical_alignment="center",
-        )
-        exception_row[0].write(exception_date_key)
-        exception_row[1].write(
-            "Cerrado"
-            if not intervals
-            else f'{intervals[0]["start"]}–{intervals[0]["end"]}'
-        )
-        if exception_row[2].button(
-            "Quitar",
-            key=f"company_remove_exception_{exception_date_key}",
-            icon=":material/delete:",
-        ):
-            del st.session_state["company_schedule_exceptions"][
-                exception_date_key
-            ]
-            st.rerun()
+        refresh_exceptions()
 
-action_columns = st.columns([1, 5, 1], vertical_alignment="center")
-if action_columns[0].button(
-    "Generar JSON",
-    type="primary",
-    width="stretch",
-):
-    if invalid_weekdays:
-        st.error("Corrige los horarios semanales antes de generar el JSON.")
-    else:
+    output = ui.column().classes("w-full")
+
+    def generate_json() -> None:
+        schedule, invalid_days, _ = get_weekly_schedule()
+        if invalid_days:
+            validation_message.set_text(
+                "Corrige los horarios semanales antes de generar el JSON."
+            )
+            return
+        validation_message.set_text("")
         business_hours = {
             "version": 1,
-            "weekly": weekly_schedule,
-            "exceptions": st.session_state["company_schedule_exceptions"],
+            "weekly": schedule,
+            "exceptions": exceptions.copy(),
         }
-        st.session_state["company_schedule_json"] = json.dumps(
+        schedule_json = json.dumps(
             {
-                "timezone": timezone,
+                "timezone": timezone.value,
                 "business_hours": business_hours,
             },
             ensure_ascii=False,
             indent=2,
         )
+        output.clear()
+        with output:
+            ui.button(
+                "Descargar horario JSON",
+                icon="download",
+                on_click=lambda: ui.download.content(
+                    schedule_json,
+                    "horario_empresa.json",
+                    "application/json",
+                ),
+            )
+            with ui.expansion("Ver JSON generado").classes("w-full"):
+                ui.code(schedule_json, language="json").classes("w-full")
 
-if schedule_json := st.session_state.get("company_schedule_json"):
-    action_columns[1].download_button(
-        "Descargar horario JSON",
-        data=schedule_json,
-        file_name="horario_empresa.json",
-        mime="application/json",
-    )
-    with st.expander("Ver JSON generado"):
-        st.code(schedule_json, language="json")
+    ui.button("Generar JSON", on_click=generate_json).props("color=primary")

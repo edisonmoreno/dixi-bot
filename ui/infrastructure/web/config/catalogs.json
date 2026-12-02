@@ -1,0 +1,43 @@
+{
+  "agent_tones": [
+    "Profesional",
+    "Amigable",
+    "Casual",
+    "Formal",
+    "Informal",
+    "Divertido",
+    "Serio",
+    "Creativo",
+    "Empático",
+    "Optimista"
+  ],
+  "agent_languages": {
+    "es": "Español",
+    "en": "Inglés",
+    "pt": "Portugués"
+  },
+  "agent_providers": {
+    "openai": "OpenAI",
+    "anthropic": "Anthropic",
+    "google_genai": "Google"
+  },
+  "weekdays": [
+    {"code": "1", "label": "Lunes"},
+    {"code": "2", "label": "Martes"},
+    {"code": "3", "label": "Miércoles"},
+    {"code": "4", "label": "Jueves"},
+    {"code": "5", "label": "Viernes"},
+    {"code": "6", "label": "Sábado"},
+    {"code": "7", "label": "Domingo"}
+  ],
+  "tenant_status": {
+    "ACTIVE": "Activo",
+    "SUSPENDED": "Suspendido",
+    "INACTIVE": "Inactivo"
+  },
+  "subscription_status": {
+    "ACTIVE": "Activa",
+    "CANCELED": "Cancelada",
+    "EXPIRED": "Expirada"
+  }
+}

@@ -1,4 +1,5 @@
-import streamlit as st
+from nicegui import ui
 
-st.title("Mis conversaciones")
-st.write("Las asignadas a él y las que están en HANDOFF")
+
+def render(request) -> None:
+    ui.label("Las asignadas a él y las que están en HANDOFF")

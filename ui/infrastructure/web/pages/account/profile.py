@@ -1,7 +1,13 @@
-import streamlit as st
+from nicegui import app, ui
 
-st.title("Perfil")
-st.write("Perfil y cerrar sesión")
+from infrastructure.web.config.constants import STORAGE_USER_PROFILE
 
-st.write(f"**Correo:** {st.session_state.user_profile['email']}")
-st.write(f"**Nombre:** {st.session_state.user_profile['full_name']}")
+
+def render(request) -> None:
+    profile = app.storage.user.get(STORAGE_USER_PROFILE, {})
+    ui.label("Perfil y cerrar sesión")
+    ui.markdown(f"**Id:** {profile.get('external_id', '')}")
+    ui.markdown(f"**Nombre:** {profile.get('full_name', '')}")
+    ui.markdown(f"**Correo:** {profile.get('email', '')}")
+    ui.markdown(f"**Nombres:** {profile.get('given_name', '')}")
+    ui.markdown(f"**Apellidos:** {profile.get('family_name', '')}")

@@ -1,9 +1,6 @@
 # SDK de OpenAI (abstrae modelos que usen este SDK)
 openai>=1.0.0
 
-# Datos
-pandas
-
 # leer/escribir Excel
 openpyxl
 
@@ -11,11 +8,7 @@ openpyxl
 pydantic-settings
 
 # Front
-streamlit
-streamlit[auth]
-streamlit-cookies-controller
-
-toml
+nicegui>=3.5.0
 
 # WebClient
 httpx

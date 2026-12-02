@@ -1,5 +1,8 @@
-import streamlit as st
+from nicegui import ui
 
-st.title("Uso y consumo")
-st.write(
-    "Tokens por Cliente (tenant) y por modelo (messages.tokens_input/output, model)")
+
+def render(request) -> None:
+    ui.label(
+        "Tokens por Cliente (tenant) y por modelo "
+        "(messages.tokens_input/output, model)"
+    )
